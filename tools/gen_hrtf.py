@@ -11,19 +11,36 @@ def main():
         sys.exit(1)
 
     src_dir, out_cpp = sys.argv[1], sys.argv[2]
+
+    # Match files like H0e005a.dat, H-10e095a.dat, H40e180a.dat (any digit count).
     pattern = re.compile(r'^H(-?\d+)e(\d+)a\.dat$', re.IGNORECASE)
 
+    # List EVERY .dat we can see, so the log shows what is really there.
+    all_dats = glob.glob(os.path.join(src_dir, '**', '*.dat'), recursive=True)
+    print("gen_hrtf: scanning", src_dir)
+    print("gen_hrtf: total .dat files found:", len(all_dats))
+    for p in all_dats[:5]:
+        print("   sample:", os.path.relpath(p, src_dir))
+
     files = []
-    for path in glob.glob(os.path.join(src_dir, '**', '*.dat'), recursive=True):
-        m = pattern.match(os.path.basename(path))
+    skipped = []
+    for path in all_dats:
+        name = os.path.basename(path)
+        m = pattern.match(name)
         if not m:
+            skipped.append(name)
             continue
         elev, az = int(m.group(1)), int(m.group(2))
         if 0 <= az <= 180:               # compact stores the right hemisphere only
             files.append((elev, az, path))
 
+    if skipped:
+        print("gen_hrtf: skipped (name not matched):", len(skipped),
+              "e.g.", skipped[:5])
+
     if not files:
-        print("ERROR: no KEMAR .dat files found under", src_dir)
+        print("ERROR: no usable KEMAR .dat files under", src_dir)
+        print("       (found", len(all_dats), "dat files but none matched H<e>e<a>a.dat)")
         sys.exit(2)
 
     files.sort(key=lambda t: (t[0], t[1]))
@@ -34,11 +51,15 @@ def main():
             raw = f.read()
         count = (len(raw) // 2)
         vals = struct.unpack('>%dh' % count, raw[:count * 2])   # big-endian int16
-        left  = vals[0:2 * NTAPS:2]                             # even = left ear
-        right = vals[1:2 * NTAPS:2]                             # odd  = right ear
-        if len(left) < NTAPS or len(right) < NTAPS:
-            print("ERROR: short file", path)
-            sys.exit(3)
+
+        taps = min(NTAPS, count // 2)
+        left  = list(vals[0:2 * taps:2])                        # even = left ear
+        right = list(vals[1:2 * taps:2])                        # odd  = right ear
+
+        # Pad short responses with zeros so every entry is exactly NTAPS long.
+        while len(left)  < NTAPS: left.append(0)
+        while len(right) < NTAPS: right.append(0)
+
         left_all.extend(left[:NTAPS])
         right_all.extend(right[:NTAPS])
         points.append((elev, az, idx * NTAPS))
@@ -74,8 +95,7 @@ def main():
         write_arr('kRight', right_all)
         o.write('} // namespace hrtf\n')
 
-    print("Generated", out_cpp, "points:", len(points),
-          "taps/ear:", NTAPS, "floats:", len(left_all))
+    print("gen_hrtf: SUCCESS -", len(points), "points,", NTAPS, "taps/ear")
 
 if __name__ == '__main__':
     main()
