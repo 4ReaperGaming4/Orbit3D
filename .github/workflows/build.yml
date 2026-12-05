@@ -18,11 +18,16 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Show tool versions
+        run: |
+          cmake --version
+          python --version
+
       - name: Configure with CMake (downloads + bakes the KEMAR HRTF data)
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -B build -A x64
 
       - name: Build (Release)
-        run: cmake --build build --config Release --target Orbit3D
+        run: cmake --build build --config Release --target Orbit3D --parallel
 
       - name: Upload the VST3
         uses: actions/upload-artifact@v4
