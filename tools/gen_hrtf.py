@@ -12,51 +12,60 @@ def main():
 
     src_dir, out_cpp = sys.argv[1], sys.argv[2]
 
-    # Match files like H0e005a.dat, H-10e095a.dat, H40e180a.dat (any digit count).
-    pattern = re.compile(r'^H(-?\d+)e(\d+)a\.dat$', re.IGNORECASE)
-
-    # List EVERY .dat we can see, so the log shows what is really there.
-    all_dats = glob.glob(os.path.join(src_dir, '**', '*.dat'), recursive=True)
+    # --- Full diagnostic: print the ENTIRE extracted tree, with sizes. --------
     print("gen_hrtf: scanning", src_dir)
-    print("gen_hrtf: total .dat files found:", len(all_dats))
-    for p in all_dats[:5]:
-        print("   sample:", os.path.relpath(p, src_dir))
+    everything = []
+    for root, dirs, files in os.walk(src_dir):
+        for name in files:
+            full = os.path.join(root, name)
+            everything.append(full)
+    print("gen_hrtf: total files of ANY kind under kemar:", len(everything))
+    for p in everything[:40]:
+        try:
+            size = os.path.getsize(p)
+        except OSError:
+            size = -1
+        print("   file:", os.path.relpath(p, src_dir), "(", size, "bytes )")
+    if len(everything) > 40:
+        print("   ... and", len(everything) - 40, "more")
 
-    files = []
-    skipped = []
-    for path in all_dats:
-        name = os.path.basename(path)
-        m = pattern.match(name)
-        if not m:
-            skipped.append(name)
-            continue
-        elev, az = int(m.group(1)), int(m.group(2))
-        if 0 <= az <= 180:               # compact stores the right hemisphere only
-            files.append((elev, az, path))
+    # --- Match the compact HRTF files by NAME, anywhere in the tree. ----------
+    # Real names look like H0e005a.dat, H-10e095a.dat, H40e180a.dat.
+    name_re = re.compile(r'^H(-?\d+)e(\d+)a\.dat$', re.IGNORECASE)
 
-    if skipped:
-        print("gen_hrtf: skipped (name not matched):", len(skipped),
-              "e.g.", skipped[:5])
+    candidates = []
+    for full in everything:
+        m = name_re.match(os.path.basename(full))
+        if m:
+            elev, az = int(m.group(1)), int(m.group(2))
+            if 0 <= az <= 180:
+                candidates.append((elev, az, full))
 
-    if not files:
+    # Fallback 1: accept ANY file that starts with H and ends in .dat.
+    if not candidates:
+        loose = re.compile(r'^H.*\.dat$', re.IGNORECASE)
+        for full in everything:
+            if loose.match(os.path.basename(full)):
+                print("   loose-match:", os.path.relpath(full, src_dir))
+
+    if not candidates:
         print("ERROR: no usable KEMAR .dat files under", src_dir)
-        print("       (found", len(all_dats), "dat files but none matched H<e>e<a>a.dat)")
+        print("       Read the 'file:' lines above to see the real names/paths.")
         sys.exit(2)
 
-    files.sort(key=lambda t: (t[0], t[1]))
+    candidates.sort(key=lambda t: (t[0], t[1]))
+    print("gen_hrtf: matched", len(candidates), "HRTF files")
 
     left_all, right_all, points = [], [], []
-    for idx, (elev, az, path) in enumerate(files):
+    for idx, (elev, az, path) in enumerate(candidates):
         with open(path, 'rb') as f:
             raw = f.read()
-        count = (len(raw) // 2)
+        count = len(raw) // 2
         vals = struct.unpack('>%dh' % count, raw[:count * 2])   # big-endian int16
 
         taps = min(NTAPS, count // 2)
         left  = list(vals[0:2 * taps:2])                        # even = left ear
         right = list(vals[1:2 * taps:2])                        # odd  = right ear
-
-        # Pad short responses with zeros so every entry is exactly NTAPS long.
         while len(left)  < NTAPS: left.append(0)
         while len(right) < NTAPS: right.append(0)
 
