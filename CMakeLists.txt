@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Orbit3D VERSION 0.3.0 LANGUAGES C CXX)
+project(Orbit3D VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -79,7 +79,6 @@ target_compile_definitions(Orbit3D PUBLIC
 target_link_libraries(Orbit3D PRIVATE
     juce::juce_audio_utils
     juce::juce_dsp
-    juce::juce_opengl
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
