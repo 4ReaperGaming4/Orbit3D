@@ -1,0 +1,26 @@
+name: Build Orbit3D (Windows VST3)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Configure with CMake
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build (Release)
+        run: cmake --build build --config Release --target Orbit3D
+
+      - name: Upload the VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orbit3D-VST3
+          path: build/Orbit3D_artefacts/Release/VST3/Orbit3D.vst3/**
