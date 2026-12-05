@@ -13,7 +13,12 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v4
 
-      - name: Configure with CMake
+      - name: Set up Python (for the HRTF data converter)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Configure with CMake (downloads + bakes the KEMAR HRTF data)
         run: cmake -B build -G "Visual Studio 17 2022" -A x64
 
       - name: Build (Release)
