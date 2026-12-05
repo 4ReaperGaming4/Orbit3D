@@ -27,10 +27,22 @@ jobs:
         run: cmake -B build -A x64
 
       - name: Build (Release)
-        run: cmake --build build --config Release --target Orbit3D --parallel
+        run: cmake --build build --config Release --parallel
+
+      - name: Find the built VST3 (diagnostic)
+        shell: pwsh
+        run: |
+          Write-Host "=== Searching for VST3 files ==="
+          Get-ChildItem -Recurse -Path build/ -Filter "*.vst3" -ErrorAction SilentlyContinue |
+            Select-Object FullName
+          Write-Host "=== All artefact folders ==="
+          Get-ChildItem -Recurse -Path build/ -Filter "*artefact*" -ErrorAction SilentlyContinue |
+            Select-Object FullName
+        continue-on-error: true
 
       - name: Upload the VST3
         uses: actions/upload-artifact@v4
         with:
           name: Orbit3D-VST3
-          path: build/Orbit3D_artefacts/Release/VST3/Orbit3D.vst3/**
+          path: build/Orbit3D_artefacts/
+          if-no-files-found: error
